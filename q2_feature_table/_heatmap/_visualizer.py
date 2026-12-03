@@ -173,11 +173,16 @@ def heatmap(output_dir, table: pd.DataFrame,
             fig = heatmap_plot.fig
             # ClusterGrid saves with a tight bounding box, which can be larger
             # than the figure after resizing the axes for the full matrix.
-            bounds = fig.get_tightbbox(fig.canvas.get_renderer())
+            bounds = fig.get_tightbbox()
             bounds = bounds.padded(plt.rcParams['savefig.pad_inches'])
             png_dpi = min(dpi, _MAX_PNG_SIDE / max(bounds.width, bounds.height),
                           sqrt(_MAX_PNG_PIXELS / (bounds.width * bounds.height)))
             if png_dpi < dpi:
+                # Preserve a drawable short side for very elongated outputs.
+                bounds = bounds.expanded(
+                    max(1, 2 / (bounds.width * png_dpi)),
+                    max(1, 2 / (bounds.height * png_dpi)),
+                )
                 save_options = {'dpi': png_dpi, 'bbox_inches': bounds}
         heatmap_plot.savefig(img_fp, **save_options)
 
