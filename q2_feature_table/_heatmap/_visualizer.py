@@ -8,6 +8,7 @@
 
 import os.path
 import importlib
+from math import sqrt
 
 import q2templates
 import numpy as np
@@ -19,6 +20,10 @@ import qiime2
 
 TEMPLATES = importlib.resources.files(
     'q2_feature_table') / '_heatmap' / 'assets'
+
+# Bound the raster dimensions and memory independently of the SVG output.
+_MAX_PNG_SIDE = 8192
+_MAX_PNG_PIXELS = 16 * 1024 * 1024
 
 
 heatmap_choices = {
@@ -163,7 +168,18 @@ def heatmap(output_dir, table: pd.DataFrame,
 
     for ext in ['png', 'svg']:
         img_fp = os.path.join(output_dir, 'feature-table-heatmap.%s' % ext)
-        heatmap_plot.savefig(img_fp)
+        save_options = {}
+        if ext == 'png':
+            fig = heatmap_plot.fig
+            # ClusterGrid saves with a tight bounding box, which can be larger
+            # than the figure after resizing the axes for the full matrix.
+            bounds = fig.get_tightbbox(fig.canvas.get_renderer())
+            bounds = bounds.padded(plt.rcParams['savefig.pad_inches'])
+            png_dpi = min(dpi, _MAX_PNG_SIDE / max(bounds.width, bounds.height),
+                          sqrt(_MAX_PNG_PIXELS / (bounds.width * bounds.height)))
+            if png_dpi < dpi:
+                save_options = {'dpi': png_dpi, 'bbox_inches': bounds}
+        heatmap_plot.savefig(img_fp, **save_options)
 
     index_fp = os.path.join(TEMPLATES, 'index.html')
     q2templates.render(index_fp, output_dir, context={'normalize': normalize})
