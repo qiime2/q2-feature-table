@@ -15,6 +15,8 @@ def _category_sort_key(value):
     if value is None:
         return (0,)
     label = str(value)
+    if '_' in label:
+        return (2, label)
     try:
         number = Decimal(label)
     except InvalidOperation:
