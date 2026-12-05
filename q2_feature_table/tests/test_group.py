@@ -244,6 +244,20 @@ class TestGroup(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing.*value.*'b'"):
             group(table, axis='sample', metadata=nan_mc, mode='sum')
 
+    def test_drop_missing_values(self):
+        metadata = qiime2.CategoricalMetadataColumn(
+            pd.Series(['group', None, 'group'], name='group',
+                      index=pd.Index(['a', 'b', 'c'], name='sampleid')))
+        original = biom.Table(np.array([[1, 99, 3], [30, 20, 10]]),
+                              sample_ids=['a', 'b', 'c'],
+                              observation_ids=['x', 'y'])
+        result = group(original, axis='sample', metadata=metadata,
+                       mode='sum', missing_values='drop')
+        expected = biom.Table(np.array([[4], [40]]), sample_ids=['group'],
+                              observation_ids=['x', 'y'])
+        self.assertEqual(expected, result)
+        self.assertEqual(list(original.ids()), ['a', 'b', 'c'])
+
     def test_empty_only_in_superset(self):
         # Trusting that the code is sane enough to not invent a distinction
         # between feature and sample metadata where there is none

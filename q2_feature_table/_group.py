@@ -25,30 +25,36 @@ _mode_lookup = {
 }
 
 
-def _munge_metadata_column(mc, ids, axis):
-    mc = mc.filter_ids(ids)
-
-    # Check for empty values only after filtering down to relevant IDs.
-    missing = mc.get_ids(where_values_missing=True)
-    if missing:
-        raise ValueError("There are missing metadata column value(s) for "
-                         "these %s ID(s): %s" %
-                         (axis, ', '.join(repr(e) for e in sorted(missing))))
-    return mc
-
-
 def group(table: biom.Table, axis: str,
-          metadata: qiime2.CategoricalMetadataColumn, mode: str) -> biom.Table:
+          metadata: qiime2.CategoricalMetadataColumn, mode: str,
+          missing_values: str = 'error') -> biom.Table:
     if table.is_empty():
         raise ValueError("Cannot group an empty table.")
+
+    if missing_values not in ('error', 'drop'):
+        raise ValueError("missing_values must be 'error' or 'drop'.")
 
     if axis == 'feature':
         biom_axis = 'observation'
     else:
         biom_axis = axis
 
-    metadata = _munge_metadata_column(metadata, table.ids(axis=biom_axis),
-                                      axis)
+    ids = table.ids(axis=biom_axis)
+    metadata = metadata.filter_ids(ids)
+
+    # Check for empty values only after filtering down to relevant IDs.
+    missing = metadata.get_ids(where_values_missing=True)
+    if missing:
+        if missing_values == 'error':
+            raise ValueError("There are missing metadata column value(s) for "
+                             "these %s ID(s): %s" %
+                             (axis, ', '.join(repr(e) for e in sorted(missing))))
+        keep = [id_ for id_ in ids if id_ not in missing]
+        if not keep:
+            raise ValueError("Cannot group a table with no remaining %s IDs."
+                             % axis)
+        table = table.filter(keep, axis=biom_axis, inplace=False)
+        metadata = metadata.filter_ids(keep)
 
     grouped_table = table.collapse(
         lambda axis_id, _: metadata.get_value(axis_id),

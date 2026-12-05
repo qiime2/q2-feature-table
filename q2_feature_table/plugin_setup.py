@@ -180,7 +180,8 @@ plugin.methods.register_function(
     parameters={
         'mode': Str % Choices({'sum', 'median-ceiling', 'mean-ceiling'}),
         'metadata': MetadataColumn[Categorical],
-        'axis': Str % Choices({'sample', 'feature'})
+        'axis': Str % Choices({'sample', 'feature'}),
+        'missing_values': Str % Choices({'error', 'drop'})
     },
     outputs=[
         ('grouped_table', FeatureTable[Frequency])
@@ -197,7 +198,9 @@ plugin.methods.register_function(
         'metadata': 'A column defining the groups. Each unique value will '
                     'become a new ID for the table on the given `axis`.',
         'axis': 'Along which axis to group. Each ID in the given axis must '
-                'exist in `metadata`.'
+                'exist in `metadata`.',
+        'missing_values': 'How to handle IDs with a missing metadata value: '
+                          'report an error, or drop them before grouping.'
     },
     output_descriptions={
         'grouped_table': 'A table that has been grouped along the given '
