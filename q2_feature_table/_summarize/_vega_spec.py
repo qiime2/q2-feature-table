@@ -6,7 +6,24 @@
 # The full license is in the file LICENSE, distributed with this software.
 # ----------------------------------------------------------------------------
 
+from decimal import Decimal, InvalidOperation
+
 import pandas as pd
+
+
+def _category_sort_key(value):
+    if value is None:
+        return (0,)
+    label = str(value)
+    if '_' in label:
+        return (2, label)
+    try:
+        number = Decimal(label)
+    except InvalidOperation:
+        return (2, label)
+    if number.is_finite():
+        return (1, number, label)
+    return (2, label)
 
 
 def vega_spec(sample_metadata, sample_frequencies):
@@ -28,6 +45,10 @@ def vega_spec(sample_metadata, sample_frequencies):
         })
 
     metadata_categories = list(df.columns.values)
+    category_order = {
+        column: sorted(pd.unique(df[column]), key=_category_sort_key)
+        for column in metadata_categories
+    }
     max_frequency = int(max(sample_frequencies.values.tolist()))
 
     spec = {
@@ -78,6 +99,7 @@ def vega_spec(sample_metadata, sample_frequencies):
                 }
               ],
             'signals': [
+                    {'name': 'categoryOrder', 'value': category_order},
                     {'name': 'width', 'value': '', 'bind': {'input': 'text'},
                              'on': [{'events': {'source': 'window',
                                                 'type': 'resize'},
@@ -296,11 +318,7 @@ def vega_spec(sample_metadata, sample_frequencies):
                     {
                       'name': 'xscale',
                       'type': 'band',
-                      'domain': {
-                        'data': 'groupedBySelectedCategory',
-                        'field': 'selectedCategory',
-                        'sort': True
-                      },
+                      'domain': {'signal': 'categoryOrder[category]'},
                       'range': 'width',
                       'padding': 0.1,
                       'round': True
